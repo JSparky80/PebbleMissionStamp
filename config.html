@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Timestamps Settings</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --border:#bbb; --accent:#e8450a; --err:#c0392b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121212; --fg:#eee; --muted:#9a9a9a; --border:#444; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:20px; background:var(--bg); color:var(--fg);
+         font-family:-apple-system, "Segoe UI", Roboto, sans-serif; line-height:1.4; }
+  h1 { font-size:1.25rem; margin:0 0 16px; }
+  label { display:block; font-weight:600; margin-bottom:6px; }
+  input[type=url] { width:100%; padding:12px; font-size:1rem; color:var(--fg);
+         background:transparent; border:1px solid var(--border); border-radius:8px; }
+  .hint { color:var(--muted); font-size:.85rem; margin:8px 0 0; }
+  .error { color:var(--err); font-size:.9rem; margin:8px 0 0; min-height:1.2em; }
+  .pending { margin:16px 0 0; font-size:.9rem; color:var(--muted); }
+  .row { display:flex; gap:10px; margin-top:24px; }
+  button { flex:1; padding:14px; font-size:1rem; font-weight:600; border-radius:8px;
+           border:1px solid var(--border); background:transparent; color:var(--fg); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+</style>
+</head>
+<body>
+  <h1>Flight Timestamps Settings</h1>
+
+  <label for="url">Webhook URL</label>
+  <input id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off"
+         spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">
+  <p class="hint">Logged events are sent here as JSON (HTTP POST). Must start with https://.
+     Leave blank to turn syncing off; events stay queued on your phone until a URL is set.</p>
+  <p class="error" id="error" role="alert"></p>
+  <p class="pending" id="pending"></p>
+
+  <div class="row">
+    <button id="cancel" type="button">Cancel</button>
+    <button id="save" type="button" class="primary">Save</button>
+  </div>
+
+<script>
+(function () {
+  // The Pebble app appends return_to when it opens this page; fall back to the
+  // standard close URL on real devices.
+  var rt = location.href.match(/[?&]return_to=([^&#]*)/);
+  var returnTo = rt ? decodeURIComponent(rt[1]) : 'pebblejs://close#';
+
+  // Current settings arrive in the URL fragment (never sent to the web host).
+  var initial = {};
+  var dm = location.href.match(/#data=([^&?]*)/);
+  try { if (dm) initial = JSON.parse(decodeURIComponent(dm[1])); } catch (e) {}
+
+  var urlInput = document.getElementById('url');
+  var errorEl = document.getElementById('error');
+  urlInput.value = initial.webhookUrl || '';
+
+  if (typeof initial.pending === 'number' && initial.pending > 0) {
+    document.getElementById('pending').textContent =
+      initial.pending + (initial.pending === 1 ? ' entry is' : ' entries are') +
+      ' waiting to be sent.';
+  }
+
+  document.getElementById('save').addEventListener('click', function () {
+    var value = urlInput.value.trim();
+    if (value !== '' && !/^https:\/\/\S+$/i.test(value)) {
+      errorEl.textContent = 'Enter a full URL starting with https:// (no spaces).';
+      urlInput.focus();
+      return;
+    }
+    location.href = returnTo + encodeURIComponent(JSON.stringify({ webhookUrl: value }));
+  });
+
+  document.getElementById('cancel').addEventListener('click', function () {
+    location.href = returnTo;   // empty response = no changes
+  });
+})();
+</script>
+</body>
+</html>
