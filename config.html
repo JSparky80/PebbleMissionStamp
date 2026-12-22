@@ -44,6 +44,7 @@
   <p class="hint">Logged events are sent here as JSON (HTTP POST). Must start with https://.
      Leave blank to turn syncing off; events stay queued on your phone until a URL is set.</p>
   <p class="pending" id="pending"></p>
+  <p class="hint" id="status"></p>
 
   <h2>Timestamp labels</h2>
   <p class="hint">Press SELECT (or tap the event name) to stamp each label in order.
@@ -142,6 +143,10 @@
   var L = initial.labels || {};
   var startList = (L.milestones && L.milestones.length) ? L.milestones.map(clean) : DEFAULTS.milestones.slice();
   render(startList);
+  document.getElementById('status').textContent = (L.milestones && L.milestones.length)
+    ? 'Loaded ' + L.milestones.length + ' labels from the phone (' + L.milestones.slice(0, 2).join(', ') + '...)'
+    : (dm ? 'The phone sent no labels, so defaults are shown. Update index.js on the phone.'
+          : 'No data received from the phone app (opened outside the Pebble app?).');
   upEl.value = clean(L.up) || DEFAULTS.up;
   downEl.value = clean(L.down) || DEFAULTS.down;
 
