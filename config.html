@@ -10,6 +10,7 @@
     :root { --bg:#121212; --fg:#eee; --muted:#9a9a9a; --border:#444; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; padding:20px; background:var(--bg); color:var(--fg);
          font-family:-apple-system, "Segoe UI", Roboto, sans-serif; line-height:1.4; }
   h1 { font-size:1.25rem; margin:0 0 16px; }
@@ -32,6 +33,9 @@
   .quick { display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center; margin-top:8px; }
   .quick label { margin:0; font-weight:600; }
   button.small { flex:none; width:auto; padding:10px 14px; margin-top:10px; font-size:.95rem; }
+  a.link { display:block; text-align:center; padding:14px; border:1px solid var(--border); border-radius:8px;
+           color:var(--fg); text-decoration:none; font-weight:600; margin-top:10px; }
+  button.armed { border-color:var(--accent); color:var(--accent); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 </style>
 </head>
@@ -60,6 +64,14 @@
     <label for="down">DOWN</label><input id="down" type="text" maxlength="12" autocapitalize="characters" spellcheck="false">
   </div>
   <button id="reset" type="button" class="small">Reset labels to defaults</button>
+
+  <h2>Spreadsheet</h2>
+  <a id="sheet" class="link" target="_blank" rel="noopener" hidden>Open spreadsheet</a>
+  <p class="hint" id="sheetnote" hidden>The spreadsheet link appears here once the phone has contacted your script
+     (open the watch app with a webhook URL saved).</p>
+  <button id="archive" type="button" class="small">Start a new log&hellip;</button>
+  <p class="hint">Moves the current Log and Mission Grid tabs into archive tabs and starts empty ones.
+     Nothing is deleted. It happens when you tap Save.</p>
 
   <p class="error" id="error" role="alert"></p>
 
@@ -150,6 +162,17 @@
   upEl.value = clean(L.up) || DEFAULTS.up;
   downEl.value = clean(L.down) || DEFAULTS.down;
 
+  var sheetEl = document.getElementById('sheet');
+  if (/^https:\/\/docs\.google\.com\//.test(initial.sheetUrl || '')) { sheetEl.href = initial.sheetUrl; sheetEl.hidden = false; }
+  else document.getElementById('sheetnote').hidden = false;
+
+  var archiveOn = false, archiveBtn = document.getElementById('archive');
+  archiveBtn.addEventListener('click', function () {
+    archiveOn = !archiveOn;
+    archiveBtn.className = 'small' + (archiveOn ? ' armed' : '');
+    archiveBtn.innerHTML = archiveOn ? '\u2713 Will archive the current log on Save (tap to cancel)' : 'Start a new log&hellip;';
+  });
+
   document.getElementById('save').addEventListener('click', function () {
     var value = urlInput.value.trim();
     if (value !== '' && !/^https:\/\/\S+$/i.test(value)) {
@@ -157,6 +180,7 @@
       urlInput.focus();
       return;
     }
+    if (archiveOn && value === '') { errorEl.textContent = 'Set a webhook URL first: the new log is started through your script.'; urlInput.focus(); return; }
     var ms = values().map(clean);
     var up = clean(upEl.value), down = clean(downEl.value);
     if (ms.length < MIN || ms.length > MAX) { errorEl.textContent = 'Use between ' + MIN + ' and ' + MAX + ' labels.'; return; }
@@ -165,7 +189,7 @@
     }
     if (!up || !down) { errorEl.textContent = 'The UP and DOWN quick-log labels cannot be empty.'; (up ? downEl : upEl).focus(); return; }
     location.href = returnTo + encodeURIComponent(JSON.stringify({
-      webhookUrl: value, labels: { milestones: ms, up: up, down: down } }));
+      webhookUrl: value, labels: { milestones: ms, up: up, down: down }, archiveLog: archiveOn }));
   });
 
   document.getElementById('cancel').addEventListener('click', function () {
