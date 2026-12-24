@@ -35,6 +35,14 @@
   button.small { flex:none; width:auto; padding:10px 14px; margin-top:10px; font-size:.95rem; }
   a.link { display:block; text-align:center; padding:14px; border:1px solid var(--border); border-radius:8px;
            color:var(--fg); text-decoration:none; font-weight:600; margin-top:10px; }
+  .switch { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+  .switch span { font-weight:600; }
+  .switch input { appearance:none; -webkit-appearance:none; flex:none; width:52px; height:30px; border-radius:15px;
+           background:var(--border); position:relative; outline:none; transition:background .15s; }
+  .switch input::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%;
+           background:#fff; transition:left .15s; }
+  .switch input:checked { background:var(--accent); }
+  .switch input:checked::after { left:25px; }
   button.armed { border-color:var(--accent); color:var(--accent); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 </style>
@@ -69,9 +77,11 @@
   <a id="sheet" class="link" target="_blank" rel="noopener" hidden>Open spreadsheet</a>
   <p class="hint" id="sheetnote" hidden>The spreadsheet link appears here once the phone has contacted your script
      (open the watch app with a webhook URL saved).</p>
+  <label class="switch" for="archivesw"><span>Archive the old log when a new one starts</span>
+    <input id="archivesw" type="checkbox" role="switch" checked></label>
+  <p class="hint" id="archivehint"></p>
   <button id="archive" type="button" class="small">Start a new log&hellip;</button>
-  <p class="hint">Moves the current Log and Mission Grid tabs into archive tabs and starts empty ones.
-     Nothing is deleted. It happens when you tap Save.</p>
+  <p class="hint">Applies to the button above (when you tap Save) and to "Reset log" in the watch menu.</p>
 
   <p class="error" id="error" role="alert"></p>
 
@@ -166,6 +176,16 @@
   if (/^https:\/\/docs\.google\.com\//.test(initial.sheetUrl || '')) { sheetEl.href = initial.sheetUrl; sheetEl.hidden = false; }
   else document.getElementById('sheetnote').hidden = false;
 
+  var archiveSw = document.getElementById('archivesw'), archiveHint = document.getElementById('archivehint');
+  archiveSw.checked = initial.archiveOnClear !== false;
+  function showArchiveHint() {
+    archiveHint.textContent = archiveSw.checked
+      ? 'On: the current Log and Mission Grid tabs are renamed "(archived ...)" and empty ones are started. Nothing is deleted.'
+      : 'Off: the current Log and Mission Grid are emptied for good. This cannot be undone.';
+  }
+  archiveSw.addEventListener('change', showArchiveHint);
+  showArchiveHint();
+
   var archiveOn = false, archiveBtn = document.getElementById('archive');
   archiveBtn.addEventListener('click', function () {
     archiveOn = !archiveOn;
@@ -189,7 +209,7 @@
     }
     if (!up || !down) { errorEl.textContent = 'The UP and DOWN quick-log labels cannot be empty.'; (up ? downEl : upEl).focus(); return; }
     location.href = returnTo + encodeURIComponent(JSON.stringify({
-      webhookUrl: value, labels: { milestones: ms, up: up, down: down }, archiveLog: archiveOn }));
+      webhookUrl: value, labels: { milestones: ms, up: up, down: down }, archiveLog: archiveOn, archiveOnClear: archiveSw.checked }));
   });
 
   document.getElementById('cancel').addEventListener('click', function () {
