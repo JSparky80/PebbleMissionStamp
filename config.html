@@ -47,6 +47,11 @@
   summary { font-weight:600; padding:14px 0; cursor:pointer; }
   details ul { margin:0 0 14px; padding-left:20px; }
   details li { margin:0 0 9px; font-size:.95rem; }
+  details.setup { margin-top:16px; }
+  details ol { margin:0 0 12px; padding-left:22px; }
+  details ol li { margin:0 0 9px; font-size:.95rem; }
+  .warn { border:1px solid var(--err); color:var(--err); border-radius:8px; padding:10px 12px; margin:14px 0 0; font-size:.9rem; }
+  a.plain { color:var(--accent); }
   button.armed { border-color:var(--accent); color:var(--accent); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 </style>
@@ -61,6 +66,28 @@
      Leave blank to turn syncing off; events stay queued on your phone until a URL is set.</p>
   <p class="pending" id="pending"></p>
   <p class="hint" id="status"></p>
+
+  <p class="warn" id="oldscript" hidden>Your spreadsheet script is out of date, so some features will not work
+     (for example clearing the log). Replace its code with the latest version:
+     <a class="plain" id="updatelink" target="_blank" rel="noopener">how to update</a>.</p>
+
+  <details class="setup" id="setup">
+    <summary>Set up your spreadsheet (one time, on a computer)</summary>
+    <ol>
+      <li><span id="step1">Get the template from the full guide (link below this list)</span>
+          <a class="plain" id="templatelink" target="_blank" rel="noopener" hidden>Make your own copy</a>
+          and sign in to Google if asked.</li>
+      <li>In your copy, open <b>Extensions &rarr; Apps Script</b>.</li>
+      <li>Click <b>Deploy &rarr; New deployment</b>. Choose type <b>Web app</b>, set <i>Execute as</i> to
+          <b>Me</b> and <i>Who has access</i> to <b>Anyone</b>, then Deploy.</li>
+      <li>Approve the permission screen. Google may warn that the app is unverified; it is your own copy,
+          so choose <i>Advanced</i> and continue.</li>
+      <li>Copy the <b>Web app URL</b>, paste it into the Webhook URL box above and tap Save.</li>
+    </ol>
+    <p class="hint">Do this once on a computer: the phone Sheets app cannot set up scripts. Your data stays in your own
+       Google account. The URL works like a password, so keep it private.
+       <a class="plain" id="guidelink" target="_blank" rel="noopener">Full guide with pictures</a></p>
+  </details>
 
   <h2>Naming</h2>
   <label for="title" style="margin-top:8px">What do you call one run?</label>
@@ -196,6 +223,23 @@
   document.getElementById('reset').addEventListener('click', function () {
     titleEl.value = DEFAULT_TITLE; render(DEFAULTS.milestones.slice()); upEl.value = DEFAULTS.up; downEl.value = DEFAULTS.down; errorEl.textContent = '';
   });
+
+  // Where the setup material lives. Fill in TEMPLATE_URL once the template spreadsheet exists: open it in a
+  // browser, replace the end of its address ("/edit...") with "/copy" and paste the result here.
+  var TEMPLATE_URL = '';
+  var GUIDE_URL = 'https://github.com/jsparky80/PebbleMissionStamp#set-up-your-spreadsheet';
+  var UPDATE_URL = 'https://github.com/jsparky80/PebbleMissionStamp#updating-the-script';
+
+  document.getElementById('guidelink').href = GUIDE_URL;
+  document.getElementById('updatelink').href = UPDATE_URL;
+  if (/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\/copy/.test(TEMPLATE_URL)) {
+    var tl = document.getElementById('templatelink');
+    tl.href = TEMPLATE_URL; tl.hidden = false;
+    document.getElementById('step1').textContent = 'Open the template and';
+  }
+  if (!initial.webhookUrl) document.getElementById('setup').open = true;   // new users see it straight away
+  if (typeof initial.scriptVersion === 'number' && typeof initial.minScriptVersion === 'number' &&
+      initial.scriptVersion < initial.minScriptVersion) document.getElementById('oldscript').hidden = false;
 
   var DEFAULT_TITLE = 'MISSION';
   var titleEl = document.getElementById('title');
