@@ -14,7 +14,7 @@ run. Press a button (or tap the screen) to stamp each step. The times sync to a 
 Do this **once, on a computer**. The Google Sheets phone app cannot set up scripts. (A phone browser in
 "Desktop site" mode can, but it is fiddly.)
 
-1. **Make your own copy of the template:** <TEMPLATE_COPY_LINK>
+1. **Make your own copy of the template:** [Make a copy of the MissionStamp template](https://docs.google.com/spreadsheets/d/13fUldUAqf0YhvZMaEyBZSW7VO29Bc27lVhHQ_qK9eGc/copy)
    Sign in to Google if asked, then choose **Make a copy**.
 2. In your copy, open **Extensions → Apps Script**.
 3. Click **Deploy → New deployment**.
