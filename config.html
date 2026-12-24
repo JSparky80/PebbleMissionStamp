@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mission Timestamps Settings</title>
+<title>MissionStamp Settings</title>
 <style>
   :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --border:#bbb; --accent:#e8450a; --err:#c0392b; }
   @media (prefers-color-scheme: dark) {
@@ -43,12 +43,16 @@
            background:#fff; transition:left .15s; }
   .switch input:checked { background:var(--accent); }
   .switch input:checked::after { left:25px; }
+  details { margin-top:22px; border:1px solid var(--border); border-radius:8px; padding:0 14px; }
+  summary { font-weight:600; padding:14px 0; cursor:pointer; }
+  details ul { margin:0 0 14px; padding-left:20px; }
+  details li { margin:0 0 9px; font-size:.95rem; }
   button.armed { border-color:var(--accent); color:var(--accent); }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 </style>
 </head>
 <body>
-  <h1>Flight Timestamps Settings</h1>
+  <h1>MissionStamp Settings</h1>
 
   <label for="url">Webhook URL</label>
   <input id="url" type="url" inputmode="url" autocapitalize="off" autocorrect="off"
@@ -57,6 +61,12 @@
      Leave blank to turn syncing off; events stay queued on your phone until a URL is set.</p>
   <p class="pending" id="pending"></p>
   <p class="hint" id="status"></p>
+
+  <h2>Naming</h2>
+  <label for="title" style="margin-top:8px">What do you call one run?</label>
+  <input id="title" type="text" maxlength="10" autocapitalize="characters" spellcheck="false" placeholder="MISSION">
+  <p class="hint">Up to 10 characters. It numbers each run on the watch and in the sheet: "MISSION 1", "LEG 1",
+     "SHIFT 1" &hellip; A new word starts with the next run, so the sheet goes from "Mission 5" to "Leg 1".</p>
 
   <h2>Timestamp labels</h2>
   <p class="hint">Press SELECT (or tap the event name) to stamp each label in order.
@@ -84,6 +94,31 @@
   <p class="hint">Applies to the button above (when you tap Save) and to "Reset log" in the watch menu.</p>
 
   <p class="error" id="error" role="alert"></p>
+
+  <details id="howto">
+    <summary>How to use MissionStamp</summary>
+    <ul>
+      <li><b>Start and stamp.</b> Press SELECT (or tap the event name on a touch watch) to start a
+          <span class="t">mission</span>. Each press after that stamps the label on screen and moves to the next one.
+          Stamping the last label completes the <span class="t">mission</span>.</li>
+      <li><b>Generic stamp.</b> On a touch watch, tap the clock to log a plain "EVENT" at any moment, without
+          moving to the next label.</li>
+      <li><b>Quick logs.</b> UP and DOWN log your two quick-log labels (set above) whenever you need them,
+          also without moving on.</li>
+      <li><b>Menu.</b> Hold SELECT to open the menu: view the log, reset the <span class="t">mission</span> count
+          back to 1, or reset the log. Both resets ask before doing anything.</li>
+      <li><b>Log screen.</b> Open it from the menu, or tap the bottom row on a touch watch.
+          Entries marked QUEUED have not reached your phone yet.</li>
+      <li><b>Unsent count.</b> The bottom row shows "3 UNSENT" while entries wait for the phone.
+          They send by themselves as soon as the phone is back in range.</li>
+      <li><b>Leaving.</b> During a <span class="t">mission</span>, press BACK twice to exit. Your place is saved either way.</li>
+      <li><b>Changing labels or the name.</b> Edits reach the watch when the app opens and take effect from the next
+          <span class="t">mission</span>. A running one is never changed halfway.</li>
+      <li><b>Spreadsheet.</b> The Log tab lists every event; the Mission Grid tab has one row per
+          <span class="t">mission</span>. "Start a new log" (here, or Reset log on the watch) archives the old
+          log, or empties it if you switch archiving off.</li>
+    </ul>
+  </details>
 
   <div class="row">
     <button id="cancel" type="button">Cancel</button>
@@ -159,14 +194,18 @@
   }
   addBtn.addEventListener('click', function () { var cur = values(); cur.push(''); render(cur, cur.length - 1); });
   document.getElementById('reset').addEventListener('click', function () {
-    render(DEFAULTS.milestones.slice()); upEl.value = DEFAULTS.up; downEl.value = DEFAULTS.down; errorEl.textContent = '';
+    titleEl.value = DEFAULT_TITLE; render(DEFAULTS.milestones.slice()); upEl.value = DEFAULTS.up; downEl.value = DEFAULTS.down; errorEl.textContent = '';
   });
 
+  var DEFAULT_TITLE = 'MISSION';
+  var titleEl = document.getElementById('title');
   var L = initial.labels || {};
+  titleEl.value = clean(L.title) || DEFAULT_TITLE;
+  var TITLE_LEN = 10;
   var startList = (L.milestones && L.milestones.length) ? L.milestones.map(clean) : DEFAULTS.milestones.slice();
   render(startList);
   document.getElementById('status').textContent = (L.milestones && L.milestones.length)
-    ? 'Loaded ' + L.milestones.length + ' labels from the phone (' + L.milestones.slice(0, 2).join(', ') + '...)'
+    ? ''
     : (dm ? 'The phone sent no labels, so defaults are shown. Update index.js on the phone.'
           : 'No data received from the phone app (opened outside the Pebble app?).');
   upEl.value = clean(L.up) || DEFAULTS.up;
@@ -184,6 +223,13 @@
       : 'Off: the current Log and Mission Grid are emptied for good. This cannot be undone.';
   }
   archiveSw.addEventListener('change', showArchiveHint);
+  function showTitleWords() {   // the how-to text uses your own word
+    var w = (clean(titleEl.value) || DEFAULT_TITLE).toLowerCase();
+    var spans = document.querySelectorAll('.t');
+    for (var i = 0; i < spans.length; i++) spans[i].textContent = w;
+  }
+  titleEl.addEventListener('input', showTitleWords);
+  showTitleWords();
   showArchiveHint();
 
   var archiveOn = false, archiveBtn = document.getElementById('archive');
@@ -202,6 +248,8 @@
     }
     if (archiveOn && value === '') { errorEl.textContent = 'Set a webhook URL first: the new log is started through your script.'; urlInput.focus(); return; }
     var ms = values().map(clean);
+    var title = clean(titleEl.value).slice(0, TITLE_LEN).replace(/\s+$/, '');
+    if (!title) { errorEl.textContent = 'Give a name for one run (for example MISSION or LEG).'; titleEl.focus(); return; }
     var up = clean(upEl.value), down = clean(downEl.value);
     if (ms.length < MIN || ms.length > MAX) { errorEl.textContent = 'Use between ' + MIN + ' and ' + MAX + ' labels.'; return; }
     for (var i = 0; i < ms.length; i++) {
@@ -209,7 +257,7 @@
     }
     if (!up || !down) { errorEl.textContent = 'The UP and DOWN quick-log labels cannot be empty.'; (up ? downEl : upEl).focus(); return; }
     location.href = returnTo + encodeURIComponent(JSON.stringify({
-      webhookUrl: value, labels: { milestones: ms, up: up, down: down }, archiveLog: archiveOn, archiveOnClear: archiveSw.checked }));
+      webhookUrl: value, labels: { title: title, milestones: ms, up: up, down: down }, archiveLog: archiveOn, archiveOnClear: archiveSw.checked }));
   });
 
   document.getElementById('cancel').addEventListener('click', function () {
