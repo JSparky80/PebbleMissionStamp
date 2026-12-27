@@ -268,7 +268,6 @@
     tl.href = TEMPLATE_URL; tl.hidden = false;
     document.getElementById('step1').textContent = 'Open the template and';
   }
-  if (!initial.webhookUrl) document.getElementById('setup').open = true;   // new users see it straight away
   if (typeof initial.scriptVersion === 'number' && typeof initial.minScriptVersion === 'number' &&
       initial.scriptVersion < initial.minScriptVersion) document.getElementById('oldscript').hidden = false;
 
