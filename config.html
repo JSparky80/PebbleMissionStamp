@@ -53,6 +53,20 @@
   .warn { border:1px solid var(--err); color:var(--err); border-radius:8px; padding:10px 12px; margin:14px 0 0; font-size:.9rem; }
   a.plain { color:var(--accent); }
   button.armed { border-color:var(--accent); color:var(--accent); }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .presets button { flex:none; width:auto; padding:8px 12px; font-size:.9rem; }
+  .presets button.on { border-color:var(--accent); color:var(--accent); }
+  .colors { display:grid; grid-template-columns:1fr auto; gap:10px 12px; align-items:center; margin-top:14px; }
+  .colors label { margin:0; font-weight:600; }
+  .colors small { display:block; font-weight:400; color:var(--muted); font-size:.8rem; }
+  .colors input[type=color] { width:56px; height:38px; padding:2px; border:1px solid var(--border); border-radius:8px; background:transparent; }
+  .watch { width:150px; margin:14px auto 0; border:3px solid var(--fg); border-radius:14px; overflow:hidden;
+           font-weight:700; text-align:center; font-family:monospace; }
+  .watch div { padding:8px 4px; }
+  .watch .w1 { font-size:1.15rem; }
+  .watch .w2 { font-size:1.05rem; padding:16px 4px; }
+  .watch .w2 small { display:block; font-size:.8rem; font-weight:400; }
+  .watch .w3 { font-size:.75rem; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
 </style>
 </head>
@@ -109,6 +123,23 @@
     <label for="down">DOWN</label><input id="down" type="text" maxlength="12" autocapitalize="characters" spellcheck="false">
   </div>
   <button id="reset" type="button" class="small">Reset labels to defaults</button>
+
+  <h2>Screen colors</h2>
+  <p class="hint">Color watches only. The screen has three bands: the clock on top, the event in the middle
+     (its color changes while a mission is running) and the log row at the bottom. Text turns black or white
+     by itself so it stays readable. Colors are rounded to the 64 a Pebble can show.</p>
+  <div class="presets" id="presets"></div>
+  <div class="watch" id="preview" aria-hidden="true">
+    <div class="w1" id="pv1">12:34:56</div>
+    <div class="w2" id="pv2">LIFT<small id="pv2s">LAST 12:30:41</small></div>
+    <div class="w3" id="pv3">UP: MEDS  DN: IV<br>TAP HERE: LOG</div>
+  </div>
+  <div class="colors">
+    <label for="ctop">Clock band</label><input type="color" id="ctop">
+    <label for="cidle">Event band<small>no mission running</small></label><input type="color" id="cidle">
+    <label for="crun">Event band<small>mission running</small></label><input type="color" id="crun">
+    <label for="cbottom">Log band</label><input type="color" id="cbottom">
+  </div>
 
   <h2>Spreadsheet</h2>
   <a id="sheet" class="link" target="_blank" rel="noopener" hidden>Open spreadsheet</a>
@@ -255,6 +286,69 @@
   upEl.value = clean(L.up) || DEFAULTS.up;
   downEl.value = clean(L.down) || DEFAULTS.down;
 
+  // ---- screen colors ----
+  var STEPS = [0, 85, 170, 255];
+  function hex2(n) { return (n < 16 ? '0' : '') + n.toString(16).toUpperCase(); }
+  function snap(v, fallback) {   // "#rrggbb" or "rrggbb" -> nearest of the 64 Pebble colors, as RRGGBB
+    var m = /^#?([0-9a-fA-F]{6})$/.exec(String(v == null ? '' : v).replace(/^\s+|\s+$/g, ''));
+    if (!m) return fallback;
+    var out = '';
+    for (var i = 0; i < 3; i++) {
+      var c = parseInt(m[1].substr(i * 2, 2), 16), best = STEPS[0];
+      for (var k = 0; k < STEPS.length; k++) if (Math.abs(STEPS[k] - c) < Math.abs(best - c)) best = STEPS[k];
+      out += hex2(best);
+    }
+    return out;
+  }
+  function textFor(h) {   // same rule as the watch: black on light colors, white on dark ones
+    var r = Math.round(parseInt(h.substr(0, 2), 16) / 85), g = Math.round(parseInt(h.substr(2, 2), 16) / 85),
+        b = Math.round(parseInt(h.substr(4, 2), 16) / 85);
+    return (299 * r + 587 * g + 114 * b) > 1200 ? '#000' : '#fff';
+  }
+  var PRESETS = [
+    { name: 'Classic',       c: { top: '000055', idle: '555555', run: '00AA55', bottom: 'AAAAAA' } },
+    { name: 'Night',         c: { top: '000000', idle: '000055', run: '005500', bottom: '555555' } },
+    { name: 'Daylight',      c: { top: '0055AA', idle: 'AAAAAA', run: '00AA00', bottom: 'FFFFFF' } },
+    { name: 'High contrast', c: { top: '000000', idle: '0000AA', run: '00FF00', bottom: 'FFFFFF' } },
+    { name: 'Sunset',        c: { top: '550000', idle: 'AA5500', run: 'FFAA00', bottom: 'FFFFAA' } }
+  ];
+  var colorKeys = ['top', 'idle', 'run', 'bottom'];
+  var colorEls = { top: document.getElementById('ctop'), idle: document.getElementById('cidle'),
+                   run: document.getElementById('crun'), bottom: document.getElementById('cbottom') };
+  var colorsNow = {}, previewRunning = false;
+  function paintBand(el, hex) { el.style.background = '#' + hex; el.style.color = textFor(hex); }
+  function showColors() {
+    paintBand(document.getElementById('pv1'), colorsNow.top);
+    paintBand(document.getElementById('pv2'), previewRunning ? colorsNow.run : colorsNow.idle);
+    paintBand(document.getElementById('pv3'), colorsNow.bottom);
+    for (var i = 0; i < colorKeys.length; i++) colorEls[colorKeys[i]].value = '#' + colorsNow[colorKeys[i]].toLowerCase();
+    var btns = document.getElementById('presets').getElementsByTagName('button');
+    for (var p = 0; p < PRESETS.length; p++) {
+      var same = colorKeys.every(function (k) { return PRESETS[p].c[k] === colorsNow[k]; });
+      btns[p].className = same ? 'on' : '';
+    }
+  }
+  function setColors(c) {
+    var d = PRESETS[0].c;
+    c = c || {};
+    colorKeys.forEach(function (k) { colorsNow[k] = snap(c[k], d[k]); });
+    showColors();
+  }
+  PRESETS.forEach(function (p) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = p.name;
+    b.addEventListener('click', function () { setColors(p.c); });
+    document.getElementById('presets').appendChild(b);
+  });
+  colorKeys.forEach(function (k) {
+    colorEls[k].addEventListener('input', function () {
+      colorsNow[k] = snap(colorEls[k].value, colorsNow[k]);
+      previewRunning = (k === 'run');   // show the band you are editing
+      showColors();
+    });
+  });
+  document.getElementById('pv2').addEventListener('click', function () { previewRunning = !previewRunning; showColors(); });
+  setColors(L.colors);
+
   var sheetEl = document.getElementById('sheet');
   if (/^https:\/\/docs\.google\.com\//.test(initial.sheetUrl || '')) { sheetEl.href = initial.sheetUrl; sheetEl.hidden = false; }
   else document.getElementById('sheetnote').hidden = false;
@@ -301,7 +395,7 @@
     }
     if (!up || !down) { errorEl.textContent = 'The UP and DOWN quick-log labels cannot be empty.'; (up ? downEl : upEl).focus(); return; }
     location.href = returnTo + encodeURIComponent(JSON.stringify({
-      webhookUrl: value, labels: { title: title, milestones: ms, up: up, down: down }, archiveLog: archiveOn, archiveOnClear: archiveSw.checked }));
+      webhookUrl: value, labels: { title: title, milestones: ms, up: up, down: down, colors: colorsNow }, archiveLog: archiveOn, archiveOnClear: archiveSw.checked }));
   });
 
   document.getElementById('cancel').addEventListener('click', function () {
